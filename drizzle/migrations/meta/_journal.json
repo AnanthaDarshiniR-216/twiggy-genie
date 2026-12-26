@@ -15,6 +15,13 @@
       "when": 1798266344891,
       "tag": "0001_bengaluru_default_and_dish_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798266556472,
+      "tag": "0002_restaurants_server_only_read",
+      "breakpoints": true
     }
   ]
 }
