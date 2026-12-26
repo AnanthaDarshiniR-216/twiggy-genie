@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Twiggy Genie
+
+- Ordering rules (allergen, diet, budget, confirmation, cancellation, ETA, fees) live as pure functions in `src/lib/twiggy/rules.ts` with tests in `src/test/rules.test.ts`; why: one tested source shared by the buttons and the chat assistant.
+- All writes go through `src/lib/twiggy/service.server.ts` using the admin client after the caller's session is verified; tables grant signed-in users read-only access to their own rows; why: the rules cannot be bypassed from the browser.
+- The chat assistant (`src/lib/twiggy/agent.server.ts`) acts only through tools that call the same service functions; why: the model can never skip a safety check.
+- Order status is derived from `placed_at` / `cancelled_at`, not stored by a background job; why: the server runtime is stateless.
