@@ -3,17 +3,47 @@
 
 export type Diet = "veg" | "nonveg" | "jain" | "eggetarian";
 export const DIETS: readonly Diet[] = ["veg", "nonveg", "jain", "eggetarian"];
-export const CITIES = ["Bangalore", "Mumbai", "Delhi", "Chennai", "Hyderabad", "Pune"] as const;
+export const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Chennai", "Hyderabad", "Pune"] as const;
+/** The allergen names the restaurant data uses. */
 export const COMMON_ALLERGENS = [
-  "peanuts",
-  "tree nuts",
+  "peanut",
+  "tree_nut",
   "dairy",
   "gluten",
   "soy",
   "shellfish",
-  "eggs",
-  "sesame",
+  "egg",
 ] as const;
+
+const ALLERGEN_ALIASES: Record<string, string> = {
+  peanuts: "peanut",
+  groundnut: "peanut",
+  groundnuts: "peanut",
+  "tree nut": "tree_nut",
+  "tree nuts": "tree_nut",
+  "tree-nut": "tree_nut",
+  tree_nuts: "tree_nut",
+  nuts: "tree_nut",
+  nut: "tree_nut",
+  eggs: "egg",
+  milk: "dairy",
+  lactose: "dairy",
+  wheat: "gluten",
+  soya: "soy",
+  prawn: "shellfish",
+  prawns: "shellfish",
+};
+
+/** One spelling per allergen, so "peanuts" on a profile still blocks a dish tagged "peanut". */
+export function normalizeAllergen(name: string): string {
+  const key = name.trim().toLowerCase();
+  return ALLERGEN_ALIASES[key] ?? key;
+}
+
+export function normalizeCity(city: string): string {
+  const c = city.trim();
+  return c.toLowerCase() === "bangalore" ? "Bengaluru" : c;
+}
 
 export const PLATFORM_FEE = 5;
 export const BASE_DELIVERY_FEE = 20;
@@ -64,8 +94,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function checkAllergenViolation(dish: DishFlags, userAllergens: string[]): string | null {
   if (userAllergens.length === 0) return null;
-  const mine = new Set(userAllergens.map((a) => a.trim().toLowerCase()));
-  const hits = [...new Set((dish.allergens ?? []).map((a) => a.trim().toLowerCase()))]
+  const mine = new Set(userAllergens.map(normalizeAllergen));
+  const hits = [...new Set((dish.allergens ?? []).map(normalizeAllergen))]
     .filter((a) => mine.has(a))
     .sort();
   if (hits.length === 0) return null;
@@ -167,6 +197,7 @@ export interface LatLng {
 }
 
 export const CITY_CENTERS: Record<string, LatLng> = {
+  bengaluru: { lat: 12.9716, lng: 77.5946 },
   bangalore: { lat: 12.9716, lng: 77.5946 },
   mumbai: { lat: 19.076, lng: 72.8777 },
   delhi: { lat: 28.6139, lng: 77.209 },

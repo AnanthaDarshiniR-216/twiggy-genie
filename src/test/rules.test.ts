@@ -33,8 +33,13 @@ const item = (over: Partial<CartItem> = {}): CartItem => ({
 describe("allergen protection", () => {
   it("blocks a dish containing a declared allergen", () => {
     expect(checkAllergenViolation({ allergens: ["Peanuts", "dairy"] }, ["peanuts"])).toContain(
-      "peanuts",
+      "peanut",
     );
+  });
+  it("blocks when the profile and the dish spell the allergen differently", () => {
+    expect(checkAllergenViolation({ allergens: ["peanut"] }, ["peanuts"])).not.toBeNull();
+    expect(checkAllergenViolation({ allergens: ["tree_nut"] }, ["tree nuts"])).not.toBeNull();
+    expect(checkAllergenViolation({ allergens: ["egg"] }, ["eggs"])).not.toBeNull();
   });
   it("allows a dish without the declared allergen", () => {
     expect(checkAllergenViolation({ allergens: ["sesame"] }, ["peanuts"])).toBeNull();

@@ -57,7 +57,7 @@ export function AllergenPicker({
                 : "border-input text-muted-foreground hover:border-foreground/30",
             )}
           >
-            {a}
+            {a.replace("_", " ")}
           </button>
         );
       })}

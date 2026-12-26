@@ -17,10 +17,10 @@
     },
     {
       "capability": "records: restaurants and dishes dataset",
-      "source": "external dataset zip (not in archive, link unreachable)",
+      "source": "twiggy-genie.zip seed/ (120 restaurants, 3,000 dishes)",
       "outcome": "migrate",
-      "status": "pending",
-      "next_action": "user uploads twiggy_genie_v1.zip; sample data used meanwhile"
+      "status": "verified",
+      "next_action": "none"
     },
     {
       "capability": "records: users, carts, orders",

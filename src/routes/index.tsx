@@ -53,8 +53,8 @@ const features = [
   },
   {
     icon: MapPin,
-    title: "Six Cities",
-    desc: "Browse restaurants in Bangalore, Mumbai, Delhi, Chennai, Hyderabad and Pune.",
+    title: "3,000 Real Dishes",
+    desc: "120 restaurants across Bengaluru, Mumbai, Delhi, Chennai, Hyderabad and Pune.",
   },
 ];
 

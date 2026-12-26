@@ -14,6 +14,8 @@ import {
   CONFIRMATION_TTL_SECONDS,
   deliveryOrigin,
   DIETS,
+  normalizeAllergen,
+  normalizeCity,
   orderStatusAt,
   revalidateOrder,
   sanitizeUntrustedText,
@@ -40,6 +42,7 @@ export class AppError extends Error {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EXTERNAL_ID_RE = /^[A-Za-z]\d{1,8}$/;
 const asJson = (v: unknown) => v as NonNullable<Json>;
 
 function fail(error: { message: string } | null, what: string): void {
@@ -81,9 +84,9 @@ function toProfile(row: Tables["profiles"]["Row"]): Profile {
     name: row.name,
     email: row.email,
     dietary_preference: diet,
-    allergens: row.allergens,
+    allergens: [...new Set(row.allergens.map(normalizeAllergen))],
     default_budget: Number(row.default_budget),
-    city: row.city,
+    city: normalizeCity(row.city),
     delivery_address: (row.delivery_address as unknown as DeliveryAddress | null) ?? null,
   };
 }
@@ -121,10 +124,10 @@ export async function updateProfile(userId: string, update: ProfileUpdate): Prom
   if (update.dietary_preference !== undefined) patch.dietary_preference = update.dietary_preference;
   if (update.allergens !== undefined)
     patch.allergens = [
-      ...new Set(update.allergens.map((a) => a.trim().toLowerCase()).filter(Boolean)),
+      ...new Set(update.allergens.map(normalizeAllergen).filter(Boolean)),
     ];
   if (update.default_budget !== undefined) patch.default_budget = update.default_budget;
-  if (update.city !== undefined) patch.city = update.city;
+  if (update.city !== undefined) patch.city = normalizeCity(update.city);
   const { error } = await supabaseAdmin.from("profiles").update(patch).eq("id", userId);
   fail(error, "update profile");
   return getProfile(userId);
@@ -203,7 +206,7 @@ export async function searchRestaurants(args: RestaurantSearch, origin: LatLng) 
   if (args.is_jain !== undefined) q = q.eq("is_jain_available", args.is_jain);
   if (args.min_rating !== undefined) q = q.gte("rating", args.min_rating);
   if (args.max_price_for_two !== undefined) q = q.lte("price_for_two", args.max_price_for_two);
-  const city = args.city ? likeSafe(args.city) : "";
+  const city = args.city ? likeSafe(normalizeCity(args.city)) : "";
   if (city) q = q.ilike("city", `%${city}%`);
 
   const { data, error } = await q
@@ -227,11 +230,13 @@ export async function searchRestaurants(args: RestaurantSearch, origin: LatLng) 
 }
 
 async function getRestaurantRow(id: string): Promise<RestaurantRow> {
-  if (!UUID_RE.test(id)) throw new AppError(400, "Invalid restaurant ID");
+  // Accepts the app's own id or the dataset's number (such as R001).
+  const byUuid = UUID_RE.test(id);
+  if (!byUuid && !EXTERNAL_ID_RE.test(id)) throw new AppError(400, "Invalid restaurant ID");
   const { data, error } = await supabaseAdmin
     .from("restaurants")
     .select("*")
-    .eq("id", id)
+    .eq(byUuid ? "id" : "external_id", byUuid ? id : id.toUpperCase())
     .maybeSingle();
   fail(error, "load restaurant");
   if (!data) throw new AppError(404, "Restaurant not found");
@@ -276,7 +281,7 @@ function toDish(d: DishRow): Dish {
 
 export async function getMenu(restaurantId: string, dietaryFilter: string | undefined, origin: LatLng) {
   const restaurant = toSummary(await getRestaurantRow(restaurantId), origin);
-  let q = supabaseAdmin.from("dishes").select("*").eq("restaurant_id", restaurantId);
+  let q = supabaseAdmin.from("dishes").select("*").eq("restaurant_id", restaurant.id);
   const d = (dietaryFilter ?? "").toLowerCase();
   if (d === "veg") q = q.eq("is_veg", true).eq("is_egg", false);
   else if (d === "jain") q = q.eq("is_veg", true).eq("is_jain", true);
@@ -384,7 +389,9 @@ function cartResult(cart: Cart, profile: Profile): CartResult {
 }
 
 export async function addToCart(userId: string, dishId: string, quantity: number): Promise<CartResult> {
-  if (!UUID_RE.test(dishId)) throw new AppError(400, "Invalid dish ID");
+  // Accepts the app's own id or the dataset's number (such as D0001).
+  const byUuid = UUID_RE.test(dishId);
+  if (!byUuid && !EXTERNAL_ID_RE.test(dishId)) throw new AppError(400, "Invalid dish ID");
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50)
     throw new AppError(422, "Quantity must be between 1 and 50.");
 
@@ -392,7 +399,7 @@ export async function addToCart(userId: string, dishId: string, quantity: number
   const { data: dish, error } = await supabaseAdmin
     .from("dishes")
     .select("*")
-    .eq("id", dishId)
+    .eq(byUuid ? "id" : "external_id", byUuid ? dishId : dishId.toUpperCase())
     .maybeSingle();
   fail(error, "load dish");
   if (!dish) throw new AppError(404, "Dish not found");
@@ -415,14 +422,14 @@ export async function addToCart(userId: string, dishId: string, quantity: number
     throw new AppError(422, `Restaurant '${restaurant.name}' is currently closed.`);
 
   const items = [...cart.items];
-  const existing = items.find((i) => i.dish_id === dishId);
+  const existing = items.find((i) => i.dish_id === dish.id);
   if (existing) {
     if (existing.quantity + quantity > 50)
       throw new AppError(422, "Quantity must be between 1 and 50.");
     existing.quantity += quantity;
   } else {
     items.push({
-      dish_id: dishId,
+      dish_id: dish.id,
       dish_name: dish.name,
       restaurant_id: dish.restaurant_id,
       quantity,
@@ -481,6 +488,21 @@ export interface OrderPreview {
   estimated_delivery_minutes: number;
   expires_at: string;
   warnings: string[];
+}
+
+/** An order is ready when its slowest dish is: ETA uses the longest prep time in the cart. */
+async function cartPrepMinutes(items: CartItem[], fallback: number): Promise<number> {
+  if (items.length === 0) return fallback;
+  const { data, error } = await supabaseAdmin
+    .from("dishes")
+    .select("prep_time_minutes")
+    .in(
+      "id",
+      items.map((i) => i.dish_id),
+    );
+  fail(error, "load dish prep times");
+  const times = (data ?? []).map((d) => d.prep_time_minutes);
+  return times.length ? Math.max(...times) : fallback;
 }
 
 export async function createConfirmation(userId: string): Promise<OrderPreview> {
@@ -543,7 +565,7 @@ export async function createConfirmation(userId: string): Promise<OrderPreview> 
     platform_fee: cart.platform_fee,
     total: cart.total,
     estimated_delivery_minutes: calculateEta(
-      restaurant.prep_time_minutes,
+      await cartPrepMinutes(cart.items, restaurant.prep_time_minutes),
       restaurant.lat,
       restaurant.lng,
       originOf(profile),
@@ -641,7 +663,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
       status: "PLACED",
       delivery_address: asJson(profile.delivery_address),
       estimated_delivery_minutes: calculateEta(
-        restaurant.prep_time_minutes,
+        await cartPrepMinutes(cart.items, restaurant.prep_time_minutes),
         restaurant.lat,
         restaurant.lng,
         originOf(profile),

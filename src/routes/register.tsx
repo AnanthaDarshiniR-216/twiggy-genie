@@ -35,7 +35,7 @@ function RegisterPage() {
     dietary_preference: "nonveg" as Diet,
     allergens: [] as string[],
     default_budget: 500,
-    city: "Bangalore",
+    city: "Bengaluru",
   });
   const [loading, setLoading] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);

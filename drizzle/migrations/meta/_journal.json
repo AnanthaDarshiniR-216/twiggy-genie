@@ -8,6 +8,13 @@
       "when": 1798265532394,
       "tag": "0000_twiggy_genie_initial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798266344891,
+      "tag": "0001_bengaluru_default_and_dish_lookup",
+      "breakpoints": true
     }
   ]
 }

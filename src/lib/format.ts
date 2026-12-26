@@ -8,7 +8,7 @@ export function formatEta(minutes?: number | null): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
-const SPICE: Record<string, string> = { mild: "🌶", medium: "🌶🌶", hot: "🌶🌶🌶", very_hot: "🌶🌶🌶🌶" };
+const SPICE: Record<string, string> = { not_spicy: "", mild: "🌶", medium: "🌶🌶", hot: "🌶🌶🌶", very_hot: "🌶🌶🌶🌶" };
 export const spiceIcon = (level: string) => SPICE[level] ?? "🌶🌶";
 
 const STATUS_LABEL: Record<string, string> = {
