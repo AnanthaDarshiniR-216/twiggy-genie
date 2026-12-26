@@ -1,0 +1,20 @@
+{
+  "source": "code-archive (Twiggy-Genie-Lovable.zip): FastAPI + MongoDB + Gemini backend, React/Vite frontend",
+  "capabilities": [
+    {"capability": "code: web screens (landing, sign in, register, chat, restaurants, menu, orders, tracking, profile)", "source": "frontend/src/pages", "outcome": "migrate", "status": "pending", "next_action": "rebuild as TanStack routes"},
+    {"capability": "schema: restaurants, dishes, users, carts, orders, order_confirmations, user_preferences, conversations", "source": "MongoDB collections (backend/database/connection.py)", "outcome": "migrate to Lovable Cloud", "status": "pending", "next_action": "create tables with access rules"},
+    {"capability": "records: restaurants and dishes dataset", "source": "external dataset zip (not in archive, link unreachable)", "outcome": "migrate", "status": "pending", "next_action": "user uploads twiggy_genie_v1.zip; sample data used meanwhile"},
+    {"capability": "records: users, carts, orders", "source": "MongoDB (no export attached)", "outcome": "migrate", "status": "pending", "next_action": "ask whether any real accounts or orders exist"},
+    {"capability": "auth identities: email + password with custom JWT", "source": "backend/auth/security.py", "outcome": "replace with Lovable Cloud accounts", "status": "pending", "next_action": "implement sign up / sign in"},
+    {"capability": "authorization: per-user cart, orders, confirmations", "source": "backend/services", "outcome": "migrate", "status": "pending", "next_action": "server checks + access rules"},
+    {"capability": "business rules: allergen, diet, budget, confirmation id, cancellation window, ETA, fees", "source": "backend/safety, backend/services", "outcome": "migrate", "status": "pending", "next_action": "port and test"},
+    {"capability": "AI: Genie chat agent with 8 tools (Gemini function calling, SSE)", "source": "backend/agent", "outcome": "migrate to Lovable AI Gateway", "status": "pending", "next_action": "implement streaming chat route"},
+    {"capability": "schedule: order status simulator (30/60/120/180s)", "source": "backend/services/order_service.py", "outcome": "migrate as time-derived status", "status": "pending", "next_action": "implement"},
+    {"capability": "public endpoint: MCP server at /mcp (bearer auth, 8 tools)", "source": "backend/mcp/server.py", "outcome": "migrate", "status": "pending", "next_action": "needs decision on outside access"},
+    {"capability": "public endpoint: REST API /api/* for outside callers + POST /api/eval/token", "source": "backend/api/routes", "outcome": "migrate", "status": "pending", "next_action": "needs decision on outside access"},
+    {"capability": "evaluation runner", "source": "backend/evaluation/eval_runner.py", "outcome": "depends on outside REST API", "status": "pending", "next_action": "after outside access decision"},
+    {"capability": "secrets: GEMINI_API_KEY, MONGODB_URL, SECRET_KEY", "source": "backend/.env.example", "outcome": "not needed (built-in AI, Cloud database, Cloud accounts)", "status": "replaced", "next_action": "none"},
+    {"capability": "cutover: Render + Vercel deployment", "source": "render.yaml, vercel.json", "outcome": "replaced by publishing here", "status": "pending", "next_action": "user publishes"},
+    {"capability": "verification", "source": "-", "outcome": "-", "status": "pending", "next_action": "build, tests, browser run"}
+  ]
+}
