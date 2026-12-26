@@ -262,6 +262,9 @@ export type Database = {
           dietary_preference: string
           email: string
           id: string
+          lat: number | null
+          lng: number | null
+          location_label: string | null
           name: string
           updated_at: string
         }
@@ -275,6 +278,9 @@ export type Database = {
           dietary_preference?: string
           email?: string
           id: string
+          lat?: number | null
+          lng?: number | null
+          location_label?: string | null
           name?: string
           updated_at?: string
         }
@@ -287,6 +293,9 @@ export type Database = {
           dietary_preference?: string
           email?: string
           id?: string
+          lat?: number | null
+          lng?: number | null
+          location_label?: string | null
           name?: string
           updated_at?: string
         }

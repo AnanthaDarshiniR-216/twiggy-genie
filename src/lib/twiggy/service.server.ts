@@ -72,6 +72,10 @@ export interface Profile {
   allergens: string[];
   default_budget: number;
   city: string;
+  /** Where the person is, when they shared it or typed a town outside the partner cities. */
+  lat: number | null;
+  lng: number | null;
+  location_label: string | null;
   delivery_address: DeliveryAddress | null;
 }
 
@@ -87,6 +91,9 @@ function toProfile(row: Tables["profiles"]["Row"]): Profile {
     allergens: [...new Set(row.allergens.map(normalizeAllergen))],
     default_budget: Number(row.default_budget),
     city: normalizeCity(row.city),
+    lat: row.lat,
+    lng: row.lng,
+    location_label: row.location_label,
     delivery_address: (row.delivery_address as unknown as DeliveryAddress | null) ?? null,
   };
 }
@@ -127,13 +134,20 @@ export async function updateProfile(userId: string, update: ProfileUpdate): Prom
       ...new Set(update.allergens.map(normalizeAllergen).filter(Boolean)),
     ];
   if (update.default_budget !== undefined) patch.default_budget = update.default_budget;
-  if (update.city !== undefined) patch.city = normalizeCity(update.city);
+  if (update.city !== undefined) {
+    // A new town makes the old map position wrong; the location functions set a fresh one.
+    patch.city = normalizeCity(update.city);
+    patch.lat = null;
+    patch.lng = null;
+    patch.location_label = null;
+  }
   const { error } = await supabaseAdmin.from("profiles").update(patch).eq("id", userId);
   fail(error, "update profile");
   return getProfile(userId);
 }
 
-const originOf = (p: Profile): LatLng => deliveryOrigin(p.city, p.delivery_address);
+const originOf = (p: Profile): LatLng =>
+  p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng } : deliveryOrigin(p.city, p.delivery_address);
 
 // -------------------------------------------------------------- restaurants
 

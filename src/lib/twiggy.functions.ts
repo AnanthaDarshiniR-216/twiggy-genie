@@ -36,7 +36,42 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => attempt(() => svc.updateProfile(context.userId, data)));
+  .handler(async ({ data, context }) =>
+    attempt(async () => {
+      const { city, ...rest } = data;
+      const current = await svc.getProfile(context.userId);
+      if (city !== undefined && city.toLowerCase() !== current.city.toLowerCase()) {
+        const { saveTypedCity } = await import("./twiggy/places.server");
+        await saveTypedCity(context.userId, city);
+      }
+      return svc.updateProfile(context.userId, rest);
+    }),
+  );
+
+/** Saves the position the person's device reported, so Genie can look around them. */
+export const setMyLocation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).parse(d),
+  )
+  .handler(async ({ data, context }) =>
+    attempt(async () => {
+      const { saveCurrentPosition } = await import("./twiggy/places.server");
+      await saveCurrentPosition(context.userId, data);
+      return svc.getProfile(context.userId);
+    }),
+  );
+
+/** Real places to eat around the signed-in person, live from Google Maps. */
+export const findPlacesNearMe = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ query: z.string().trim().max(80).optional() }).parse(d))
+  .handler(async ({ data, context }) =>
+    attempt(async () => {
+      const { findNearby } = await import("./twiggy/places.server");
+      return findNearby(await svc.getProfile(context.userId), data);
+    }),
+  );
 
 export const listRestaurants = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
