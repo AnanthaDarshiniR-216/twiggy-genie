@@ -16,7 +16,7 @@ This is a demo account made for reviewers. You can also register your own.
 
 | Email | Password |
 | --- | --- |
-| ADD-TEST-EMAIL | ADD-TEST-PASSWORD |
+| darshiniragu216+review@gmail.com | MangoLantern#4827 |
 
 ## Feature status
 
