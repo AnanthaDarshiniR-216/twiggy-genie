@@ -50,7 +50,9 @@ function LoginPage() {
         </Link>
         <div className="surface p-8">
           <h1 className="font-display mb-2 text-2xl font-bold text-foreground">Welcome back</h1>
-          <p className="mb-8 text-sm text-muted-foreground">Sign in to continue ordering with Genie</p>
+          <p className="mb-8 text-sm text-muted-foreground">
+            Sign in to continue ordering with Genie
+          </p>
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label htmlFor="email" className="mb-2 block text-sm font-medium text-foreground/80">
@@ -68,7 +70,10 @@ function LoginPage() {
               />
             </div>
             <div>
-              <label htmlFor="password" className="mb-2 block text-sm font-medium text-foreground/80">
+              <label
+                htmlFor="password"
+                className="mb-2 block text-sm font-medium text-foreground/80"
+              >
                 Password
               </label>
               <div className="relative">

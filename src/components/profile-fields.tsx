@@ -1,5 +1,4 @@
-import { CITIES, COMMON_ALLERGENS, type Diet } from "@/lib/twiggy/rules";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { COMMON_ALLERGENS, type Diet } from "@/lib/twiggy/rules";
 import { cn } from "@/lib/utils";
 
 const DIETARY_OPTIONS: { value: Diet; label: string }[] = [
@@ -62,25 +61,5 @@ export function AllergenPicker({
         );
       })}
     </div>
-  );
-}
-
-export function CityPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger
-        aria-label="City"
-        className="h-auto w-full rounded-xl border-border bg-secondary px-4 py-3 text-sm"
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {CITIES.map((c) => (
-          <SelectItem key={c} value={c}>
-            {c}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 }

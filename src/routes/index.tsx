@@ -1,6 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Clock, MapPin, MessageCircle, Shield, Sparkles, Star, Wallet } from "lucide-react";
-import { BrandName } from "@/components/brand";
+import {
+  ArrowRight,
+  Clock,
+  MapPin,
+  MessageCircle,
+  Shield,
+  Sparkles,
+  Star,
+  Wallet,
+} from "lucide-react";
+import { BrandName, SiteFooter } from "@/components/brand";
+import { FoodImage, PHOTOS } from "@/components/food-image";
 import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/")({
@@ -53,8 +63,8 @@ const features = [
   },
   {
     icon: MapPin,
-    title: "3,000 Real Dishes",
-    desc: "120 restaurants across Bengaluru, Mumbai, Delhi, Chennai, Hyderabad and Pune.",
+    title: "Find Food Anywhere",
+    desc: "Discover real restaurants around any town with Google Maps.",
   },
 ];
 
@@ -126,11 +136,14 @@ function LandingPage() {
             One intelligent choice.
           </h1>
           <p className="mx-auto mb-12 max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
-            Twiggy Genie is an AI-powered food ordering companion that understands your
-            preferences, respects your restrictions, and orders the perfect meal — naturally.
+            Twiggy Genie is an AI-powered food ordering companion that understands your preferences,
+            respects your restrictions, and orders the perfect meal — naturally.
           </p>
           <div className="flex flex-col justify-center gap-4 sm:flex-row">
-            <Link to={session ? "/app/chat" : "/register"} className="btn-primary px-8 py-4 text-base">
+            <Link
+              to={session ? "/app/chat" : "/register"}
+              className="btn-primary px-8 py-4 text-base"
+            >
               Start ordering with Genie
               <ArrowRight size={18} />
             </Link>
@@ -143,17 +156,53 @@ function LandingPage() {
         </div>
       </section>
 
+      <section className="px-4 pb-20 sm:px-8">
+        <div className="mx-auto max-w-6xl">
+          <FoodImage
+            src={PHOTOS.hero}
+            alt="A spread of Indian food"
+            className="animate-in fade-in mb-6 h-56 w-full rounded-3xl duration-700 sm:h-80"
+          />
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {(
+              [
+                ["Biryani", PHOTOS.biryani],
+                ["Dosa", PHOTOS.dosa],
+                ["Parotta", PHOTOS.parotta],
+                ["Dessert", PHOTOS.dessert],
+              ] as const
+            ).map(([name, src]) => (
+              <Link
+                key={name}
+                to={session ? "/app/chat" : "/register"}
+                className="surface group overflow-hidden transition-transform duration-300 hover:-translate-y-1"
+              >
+                <FoodImage
+                  src={src}
+                  alt={name}
+                  className="h-36 w-full transition-transform duration-500 group-hover:scale-105"
+                />
+                <p className="p-3 font-semibold text-foreground">{name}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section className="px-4 pb-28 sm:px-8">
         <div className="mx-auto max-w-6xl">
           <h2 className="font-display mb-4 text-center text-3xl font-bold text-foreground sm:text-4xl">
             Built for the future of food
           </h2>
           <p className="mx-auto mb-16 max-w-xl text-center text-muted-foreground">
-            Every feature genuinely functional. No decorations. No fakes.
+            Chat, discover and order, with your diet and budget in mind.
           </p>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {features.map((f) => (
-              <div key={f.title} className="surface p-6 transition-colors duration-300 hover:border-primary/40">
+              <div
+                key={f.title}
+                className="surface p-6 transition-colors duration-300 hover:border-primary/40"
+              >
                 <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl border border-primary/20 bg-primary/10">
                   <f.icon size={20} className="text-primary-soft" />
                 </div>
@@ -186,13 +235,7 @@ function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-border px-8 py-8 text-center text-sm text-muted-foreground">
-        <div className="mb-2 flex items-center justify-center gap-2">
-          <Sparkles size={14} className="text-primary" />
-          <span className="font-medium">Twiggy Genie</span>
-        </div>
-        <p>AI Food Intelligence Platform · Built for the Twiggy Engineering Challenge</p>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

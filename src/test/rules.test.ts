@@ -148,9 +148,9 @@ describe("order confirmation", () => {
     });
   });
   it("rejects a preview after 10 minutes", () => {
-    expect(
-      validateConfirmation(conf, "u1", items, new Date("2026-01-01T10:05:01Z")),
-    ).toMatchObject({ ok: false });
+    expect(validateConfirmation(conf, "u1", items, new Date("2026-01-01T10:05:01Z"))).toMatchObject(
+      { ok: false },
+    );
   });
   it("rejects when the cart changed after the preview", () => {
     expect(
@@ -182,9 +182,9 @@ describe("order progress and cancellation", () => {
     expect(orderStatusAt(order, at(390))).toBe("DELIVERED");
   });
   it("stays cancelled once cancelled", () => {
-    expect(
-      orderStatusAt({ placed_at: placed, cancelled_at: at(40).toISOString() }, at(1000)),
-    ).toBe("CANCELLED");
+    expect(orderStatusAt({ placed_at: placed, cancelled_at: at(40).toISOString() }, at(1000))).toBe(
+      "CANCELLED",
+    );
   });
   it("allows cancelling only before preparing", () => {
     expect(canCancel("PLACED")).toBe(true);

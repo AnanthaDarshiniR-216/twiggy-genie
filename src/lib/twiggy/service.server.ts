@@ -8,9 +8,12 @@ import {
   canCancel,
   cartFingerprint,
   cartTotals,
+  isValidPrice,
   checkAllergenViolation,
   checkBudget,
+  checkCartAgainstMenu,
   checkDietaryViolation,
+  citySpellings,
   CONFIRMATION_TTL_SECONDS,
   deliveryOrigin,
   DIETS,
@@ -106,11 +109,7 @@ export async function getProfile(userId: string): Promise<Profile> {
     .maybeSingle();
   fail(error, "load profile");
   if (data) return toProfile(data);
-  const created = await supabaseAdmin
-    .from("profiles")
-    .upsert({ id: userId })
-    .select("*")
-    .single();
+  const created = await supabaseAdmin.from("profiles").upsert({ id: userId }).select("*").single();
   fail(created.error, "create profile");
   if (!created.data) throw new AppError(500, "Something went wrong. Please try again.");
   return toProfile(created.data);
@@ -122,6 +121,7 @@ export interface ProfileUpdate {
   allergens?: string[] | undefined;
   default_budget?: number | undefined;
   city?: string | undefined;
+  delivery_address?: DeliveryAddress | undefined;
 }
 
 export async function updateProfile(userId: string, update: ProfileUpdate): Promise<Profile> {
@@ -130,10 +130,10 @@ export async function updateProfile(userId: string, update: ProfileUpdate): Prom
   if (update.name !== undefined) patch.name = update.name;
   if (update.dietary_preference !== undefined) patch.dietary_preference = update.dietary_preference;
   if (update.allergens !== undefined)
-    patch.allergens = [
-      ...new Set(update.allergens.map(normalizeAllergen).filter(Boolean)),
-    ];
+    patch.allergens = [...new Set(update.allergens.map(normalizeAllergen).filter(Boolean))];
   if (update.default_budget !== undefined) patch.default_budget = update.default_budget;
+  if (update.delivery_address !== undefined)
+    patch.delivery_address = asJson(update.delivery_address);
   if (update.city !== undefined) {
     // A new town makes the old map position wrong; the location functions set a fresh one.
     patch.city = normalizeCity(update.city);
@@ -147,7 +147,9 @@ export async function updateProfile(userId: string, update: ProfileUpdate): Prom
 }
 
 const originOf = (p: Profile): LatLng =>
-  p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng } : deliveryOrigin(p.city, p.delivery_address);
+  p.lat !== null && p.lng !== null
+    ? { lat: p.lat, lng: p.lng }
+    : deliveryOrigin(p.city, p.delivery_address);
 
 // -------------------------------------------------------------- restaurants
 
@@ -173,9 +175,9 @@ export interface RestaurantSummary {
 function toSummary(r: RestaurantRow, origin: LatLng): RestaurantSummary {
   return {
     id: r.id,
-    name: r.name,
+    name: sanitizeUntrustedText(r.name),
     cuisine_type: r.cuisine_type,
-    city: r.city,
+    city: normalizeCity(r.city),
     area: r.area,
     description: sanitizeUntrustedText(r.description),
     rating: Number(r.rating),
@@ -205,7 +207,11 @@ export interface RestaurantSearch {
 }
 
 // Characters with meaning in the filter syntax are dropped from free text.
-const likeSafe = (s: string) => s.replace(/[%_,()*\\"']/g, " ").trim().slice(0, 80);
+const likeSafe = (s: string) =>
+  s
+    .replace(/[%_,()*\\"']/g, " ")
+    .trim()
+    .slice(0, 80);
 
 export async function searchRestaurants(args: RestaurantSearch, origin: LatLng) {
   const page = Math.max(1, Math.floor(args.page ?? 1));
@@ -221,7 +227,12 @@ export async function searchRestaurants(args: RestaurantSearch, origin: LatLng) 
   if (args.min_rating !== undefined) q = q.gte("rating", args.min_rating);
   if (args.max_price_for_two !== undefined) q = q.lte("price_for_two", args.max_price_for_two);
   const city = args.city ? likeSafe(normalizeCity(args.city)) : "";
-  if (city) q = q.ilike("city", `%${city}%`);
+  if (city)
+    q = q.or(
+      citySpellings(city)
+        .map((c) => `city.ilike.%${c}%`)
+        .join(","),
+    );
 
   const { data, error } = await q
     .order("rating", { ascending: false })
@@ -278,7 +289,7 @@ function toDish(d: DishRow): Dish {
   return {
     id: d.id,
     restaurant_id: d.restaurant_id,
-    name: d.name,
+    name: sanitizeUntrustedText(d.name),
     description: sanitizeUntrustedText(d.description),
     price: Number(d.price),
     is_veg: d.is_veg,
@@ -293,7 +304,11 @@ function toDish(d: DishRow): Dish {
   };
 }
 
-export async function getMenu(restaurantId: string, dietaryFilter: string | undefined, origin: LatLng) {
+export async function getMenu(
+  restaurantId: string,
+  dietaryFilter: string | undefined,
+  origin: LatLng,
+) {
   const restaurant = toSummary(await getRestaurantRow(restaurantId), origin);
   let q = supabaseAdmin.from("dishes").select("*").eq("restaurant_id", restaurant.id);
   const d = (dietaryFilter ?? "").toLowerCase();
@@ -402,7 +417,11 @@ function cartResult(cart: Cart, profile: Profile): CartResult {
   };
 }
 
-export async function addToCart(userId: string, dishId: string, quantity: number): Promise<CartResult> {
+export async function addToCart(
+  userId: string,
+  dishId: string,
+  quantity: number,
+): Promise<CartResult> {
   // Accepts the app's own id or the dataset's number (such as D0001).
   const byUuid = UUID_RE.test(dishId);
   if (!byUuid && !EXTERNAL_ID_RE.test(dishId)) throw new AppError(400, "Invalid dish ID");
@@ -417,6 +436,8 @@ export async function addToCart(userId: string, dishId: string, quantity: number
     .maybeSingle();
   fail(error, "load dish");
   if (!dish) throw new AppError(404, "Dish not found");
+  if (!isValidPrice(dish.price))
+    throw new AppError(422, `'${dish.name}' has no valid price right now.`);
 
   const dietError = checkDietaryViolation(dish, profile.dietary_preference);
   if (dietError) throw new AppError(422, dietError);
@@ -461,7 +482,11 @@ export async function addToCart(userId: string, dishId: string, quantity: number
   return cartResult(saved, profile);
 }
 
-export async function updateCartItem(userId: string, dishId: string, quantity: number): Promise<CartResult> {
+export async function updateCartItem(
+  userId: string,
+  dishId: string,
+  quantity: number,
+): Promise<CartResult> {
   if (!Number.isInteger(quantity) || quantity < 0 || quantity > 50)
     throw new AppError(422, "Quantity must be between 0 and 50.");
   const profile = await getProfile(userId);
@@ -472,6 +497,7 @@ export async function updateCartItem(userId: string, dishId: string, quantity: n
   } else {
     const it = items.find((i) => i.dish_id === dishId);
     if (!it) throw new AppError(404, "Item not in cart");
+    if (quantity > it.quantity) await assertCartMatchesMenu([{ ...it, quantity }], profile);
     it.quantity = quantity;
   }
   let fee = 0;
@@ -502,6 +528,27 @@ export interface OrderPreview {
   estimated_delivery_minutes: number;
   expires_at: string;
   warnings: string[];
+  /** Over budget or high in value: placing needs a separate approval. */
+  needs_budget_approval: boolean;
+  delivery_address: string | null;
+}
+
+async function assertCartMatchesMenu(items: CartItem[], profile: Profile): Promise<void> {
+  const { data, error } = await supabaseAdmin
+    .from("dishes")
+    .select("*")
+    .in(
+      "id",
+      items.map((i) => i.dish_id),
+    );
+  fail(error, "recheck dishes");
+  const problems = checkCartAgainstMenu(items, data ?? [], profile);
+  if (problems.length) throw new AppError(422, `Order safety check failed: ${problems.join("; ")}`);
+}
+
+function formatAddress(a: DeliveryAddress | null): string | null {
+  const parts = a ? [a.street, a.city, a.state, a.pincode].filter(Boolean) : [];
+  return parts.length ? parts.join(", ") : null;
 }
 
 /** An order is ready when its slowest dish is: ETA uses the longest prep time in the cart. */
@@ -528,6 +575,7 @@ export async function createConfirmation(userId: string): Promise<OrderPreview> 
   const restaurant = await getRestaurantRow(cart.restaurant_id);
   if (!restaurant.is_open)
     throw new AppError(422, `Restaurant '${restaurant.name}' is currently closed.`);
+  await assertCartMatchesMenu(cart.items, profile);
 
   const items: OrderItem[] = cart.items.map((ci) => ({
     dish_id: ci.dish_id,
@@ -586,6 +634,8 @@ export async function createConfirmation(userId: string): Promise<OrderPreview> 
     ),
     expires_at: expiresAt,
     warnings,
+    needs_budget_approval: budget.exceeded || budget.highValue,
+    delivery_address: formatAddress(profile.delivery_address),
   };
 }
 
@@ -627,7 +677,11 @@ function toOrder(row: OrderRow, now = new Date()): Order {
   };
 }
 
-export async function placeOrder(userId: string, confirmationId: string): Promise<Order> {
+export async function placeOrder(
+  userId: string,
+  confirmationId: string,
+  options: { overBudgetApproved?: boolean } = {},
+): Promise<Order> {
   const profile = await getProfile(userId);
   const cart = await getCart(userId);
   if (cart.items.length === 0 || !cart.restaurant_id) throw new AppError(422, "Cart is empty");
@@ -650,6 +704,14 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
   const violations = revalidateOrder(cart.items, profile, restaurant);
   if (violations.length)
     throw new AppError(422, `Order safety check failed: ${violations.join("; ")}`);
+  await assertCartMatchesMenu(cart.items, profile);
+
+  const budget = checkBudget(Number(conf.total), profile.default_budget);
+  if ((budget.exceeded || budget.highValue) && !options.overBudgetApproved)
+    throw new AppError(
+      422,
+      `${budget.message || budget.highValueMessage} To approve it, tick the approval box in the cart or reply "confirm over budget".`,
+    );
 
   // Claim the confirmation first, so the same preview can never place two orders.
   const claim = await supabaseAdmin

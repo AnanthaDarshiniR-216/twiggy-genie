@@ -27,7 +27,8 @@ function OrderHistoryPage() {
     refetchInterval: 15000,
   });
 
-  if (isPending) return <div className="animate-pulse p-8 text-muted-foreground">Loading orders...</div>;
+  if (isPending)
+    return <div className="animate-pulse p-8 text-muted-foreground">Loading orders...</div>;
   if (isError) return <div className="p-8 text-destructive">Could not load your orders.</div>;
 
   return (
@@ -68,7 +69,9 @@ function OrderHistoryPage() {
                   <span className={`text-xs font-medium ${statusColor(order.status)}`}>
                     {orderStatusLabel(order.status)}
                   </span>
-                  <span className="text-xs text-muted-foreground/70">{timeAgo(order.placed_at)}</span>
+                  <span className="text-xs text-muted-foreground/70">
+                    {timeAgo(order.placed_at)}
+                  </span>
                 </div>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-2">

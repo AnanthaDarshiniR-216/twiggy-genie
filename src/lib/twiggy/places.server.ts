@@ -1,7 +1,14 @@
 // Real places near a person, live from Google Maps. Server-only: the keys never reach the browser.
 // Every caller has already verified who the person is, and each search returns a handful of places.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { isDeliveryCity, isValidLatLng, searchBox, toNearbyPlace, type NearbyPlace } from "./places";
+import { enforceLimit } from "./limits.server";
+import {
+  isDeliveryCity,
+  isValidLatLng,
+  searchBox,
+  toNearbyPlace,
+  type NearbyPlace,
+} from "./places";
 import { normalizeCity, type LatLng } from "./rules";
 import { AppError, originOf, type Profile } from "./service.server";
 
@@ -44,8 +51,13 @@ async function gateway(path: string, init: RequestInit): Promise<unknown> {
   });
   if (!response.ok) {
     const body = await response.text();
-    console.error(`[places] Google Maps request failed [${response.status}]: ${body.slice(0, 500)}`);
-    throw new AppError(502, "Couldn't reach the map service right now. Please try again in a moment.");
+    console.error(
+      `[places] Google Maps request failed [${response.status}]: ${body.slice(0, 500)}`,
+    );
+    throw new AppError(
+      502,
+      "Couldn't reach the map service right now. Please try again in a moment.",
+    );
   }
   return response.json();
 }
@@ -80,7 +92,10 @@ async function geocode(params: Record<string, string>): Promise<GeocodeResult[]>
   };
   if (data.status !== "OK" && data.status !== "ZERO_RESULTS") {
     console.error(`[places] geocoding status ${data.status ?? "unknown"}`);
-    throw new AppError(502, "Couldn't reach the map service right now. Please try again in a moment.");
+    throw new AppError(
+      502,
+      "Couldn't reach the map service right now. Please try again in a moment.",
+    );
   }
   return data.results ?? [];
 }
@@ -111,10 +126,14 @@ export async function saveTypedCity(userId: string, typed: string): Promise<void
     await saveLocation(userId, { city: known, lat: null, lng: null, location_label: null });
     return;
   }
+  await enforceLimit(userId, "maps");
   const [first] = await geocode({ address: city, region: "in" });
   const point = first?.geometry?.location;
   if (!first || !point || !isValidLatLng(point.lat, point.lng))
-    throw new AppError(400, `We couldn't find "${city}" on the map. Try a nearby town or add the state.`);
+    throw new AppError(
+      400,
+      `We couldn't find "${city}" on the map. Try a nearby town or add the state.`,
+    );
   await saveLocation(userId, {
     city: normalizeCity(townOf(first) ?? city).slice(0, 100),
     lat: point.lat as number,
@@ -125,11 +144,14 @@ export async function saveTypedCity(userId: string, typed: string): Promise<void
 
 /** Saves the spot the person's phone or browser reported. */
 export async function saveCurrentPosition(userId: string, here: LatLng): Promise<void> {
-  if (!isValidLatLng(here.lat, here.lng)) throw new AppError(400, "That location doesn't look right.");
+  if (!isValidLatLng(here.lat, here.lng))
+    throw new AppError(400, "That location doesn't look right.");
+  await enforceLimit(userId, "maps");
   const results = await geocode({ latlng: `${here.lat},${here.lng}` });
   const town = results.map(townOf).find((t): t is string => !!t);
-  const label = results.find((r) => r.address_components?.some((c) => c.types?.includes("locality")))
-    ?.formatted_address;
+  const label = results.find((r) =>
+    r.address_components?.some((c) => c.types?.includes("locality")),
+  )?.formatted_address;
   await saveLocation(userId, {
     city: normalizeCity(town ?? "My location").slice(0, 100),
     lat: here.lat,
@@ -140,7 +162,8 @@ export async function saveCurrentPosition(userId: string, here: LatLng): Promise
 
 /** Where to search from. A town saved before locations existed is looked up once and remembered. */
 async function searchOrigin(profile: Profile): Promise<LatLng> {
-  if (isValidLatLng(profile.lat, profile.lng) || isDeliveryCity(profile.city)) return originOf(profile);
+  if (isValidLatLng(profile.lat, profile.lng) || isDeliveryCity(profile.city))
+    return originOf(profile);
   const [first] = await geocode({ address: profile.city, region: "in" });
   const point = first?.geometry?.location;
   if (!first || !point || !isValidLatLng(point.lat, point.lng))
@@ -168,11 +191,28 @@ export interface NearbyResult {
   places: NearbyPlace[];
 }
 
+// Short-lived, per-instance cache so repeat searches don't cost another Maps call.
+const CACHE_MS = 5 * 60_000;
+const CACHE_MAX = 200;
+const cache = new Map<string, { at: number; places: NearbyPlace[] }>();
+export const clearPlacesCache = () => cache.clear();
+
 /** Real restaurants, cafes and eateries around the person, nearest matches first. */
 export async function findNearby(profile: Profile, search: NearbySearch): Promise<NearbyResult> {
+  const near = profile.location_label ?? profile.city;
   const origin = await searchOrigin(profile);
   const text = (search.query ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   const radius = Math.min(MAX_RADIUS_KM, Math.max(1, search.radius_km ?? DEFAULT_RADIUS_KM));
+  const key = JSON.stringify([
+    origin.lat.toFixed(3),
+    origin.lng.toFixed(3),
+    text.toLowerCase(),
+    radius,
+    !!search.open_now,
+  ]);
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return { near, places: hit.places };
+  await enforceLimit(profile.id, "maps");
   const data = (await gateway("/places/v1/places:searchText", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Goog-FieldMask": FIELD_MASK },
@@ -188,5 +228,7 @@ export async function findNearby(profile: Profile, search: NearbySearch): Promis
     .map((p) => toNearbyPlace(p, origin))
     .filter((p): p is NearbyPlace => p !== null)
     .slice(0, MAX_RESULTS);
-  return { near: profile.location_label ?? profile.city, places };
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
+  cache.set(key, { at: Date.now(), places });
+  return { near, places };
 }

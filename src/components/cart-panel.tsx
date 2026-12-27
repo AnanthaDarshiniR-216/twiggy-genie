@@ -12,6 +12,7 @@ export function CartPanel({ onOrderPlaced }: { onOrderPlaced?: (orderId: string)
   const fetchProfile = useServerFn(getMyProfile);
   const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: () => fetchProfile() });
   const [preview, setPreview] = useState<OrderPreview | null>(null);
+  const [approved, setApproved] = useState(false);
 
   const data = cart.data;
   const busy = updateItem.isPending || previewOrder.isPending || placeOrder.isPending;
@@ -36,12 +37,16 @@ export function CartPanel({ onOrderPlaced }: { onOrderPlaced?: (orderId: string)
 
   const handlePreview = async () => {
     const res = await previewOrder.mutateAsync();
+    setApproved(false);
     if (res.ok) setPreview(res.data);
   };
 
   const handlePlace = async () => {
     if (!preview) return;
-    const res = await placeOrder.mutateAsync(preview.confirmation_id);
+    const res = await placeOrder.mutateAsync({
+      confirmationId: preview.confirmation_id,
+      approveOverBudget: approved,
+    });
     setPreview(null);
     if (res.ok) onOrderPlaced?.(res.data.id);
   };
@@ -148,11 +153,23 @@ export function CartPanel({ onOrderPlaced }: { onOrderPlaced?: (orderId: string)
                   ⚠ {w}
                 </p>
               ))}
-              <div className="mt-1 text-xs text-primary-soft">Confirmation expires in 10 minutes</div>
+              <div className="mt-1 text-xs text-primary-soft">
+                Confirmation expires in 10 minutes
+              </div>
             </div>
+            {preview.needs_budget_approval && (
+              <label className="flex items-start gap-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  checked={approved}
+                  onChange={(e) => setApproved(e.target.checked)}
+                />
+                <span>I approve spending {formatPrice(preview.total)} on this order.</span>
+              </label>
+            )}
             <button
               onClick={handlePlace}
-              disabled={busy}
+              disabled={busy || (preview.needs_budget_approval && !approved)}
               className="btn-primary w-full bg-success! text-background!"
             >
               {placeOrder.isPending ? (

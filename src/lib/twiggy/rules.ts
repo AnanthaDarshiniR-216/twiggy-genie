@@ -13,6 +13,7 @@ export const COMMON_ALLERGENS = [
   "soy",
   "shellfish",
   "egg",
+  "sesame",
 ] as const;
 
 const ALLERGEN_ALIASES: Record<string, string> = {
@@ -32,6 +33,8 @@ const ALLERGEN_ALIASES: Record<string, string> = {
   soya: "soy",
   prawn: "shellfish",
   prawns: "shellfish",
+  til: "sesame",
+  gingelly: "sesame",
 };
 
 /** One spelling per allergen, so "peanuts" on a profile still blocks a dish tagged "peanut". */
@@ -45,6 +48,12 @@ export function normalizeCity(city: string): string {
   return c.toLowerCase() === "bangalore" ? "Bengaluru" : c;
 }
 
+/** Every spelling a city may be stored under, so older "Bangalore" rows are still found. */
+export function citySpellings(city: string): string[] {
+  const c = normalizeCity(city);
+  return c.toLowerCase() === "bengaluru" ? ["Bengaluru", "Bangalore"] : [c];
+}
+
 export const PLATFORM_FEE = 5;
 export const BASE_DELIVERY_FEE = 20;
 export const DELIVERY_FEE_PER_KM = 3;
@@ -53,12 +62,7 @@ export const HIGH_VALUE_ORDER_THRESHOLD = 2000;
 export const CONFIRMATION_TTL_SECONDS = 600;
 
 export type OrderStatus =
-  | "PLACED"
-  | "ACCEPTED"
-  | "PREPARING"
-  | "OUT_FOR_DELIVERY"
-  | "DELIVERED"
-  | "CANCELLED";
+  "PLACED" | "ACCEPTED" | "PREPARING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
 
 export interface DishFlags {
   is_veg?: boolean | null;
@@ -335,6 +339,67 @@ export function revalidateOrder(
   }
   return violations;
 }
+
+export const isValidPrice = (price: unknown) => Number.isFinite(Number(price)) && Number(price) > 0;
+
+/** The dish as the menu has it now, to compare with the copy saved in the cart. */
+export interface CurrentDish extends DishFlags {
+  id: string;
+  restaurant_id: string;
+  price: number | string;
+  is_available: boolean;
+}
+
+/** Checks the cart against today's menu: availability, price, diet and allergens. */
+export function checkCartAgainstMenu(
+  items: CartItem[],
+  menu: CurrentDish[],
+  user: { allergens: string[]; dietary_preference: string },
+): string[] {
+  const byId = new Map(menu.map((d) => [d.id, d]));
+  return items.flatMap((item) => {
+    const dish = byId.get(item.dish_id);
+    if (!dish) return [`${item.dish_name} is no longer on the menu.`];
+    const problems: string[] = [];
+    if (dish.restaurant_id !== item.restaurant_id)
+      return [`${item.dish_name} no longer belongs to this restaurant.`];
+    if (!isValidPrice(dish.price)) return [`${item.dish_name} has no valid price right now.`];
+    if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 50)
+      return [`${item.dish_name} has an invalid quantity.`];
+    if (!dish.is_available) problems.push(`${item.dish_name} is currently unavailable.`);
+    if (Number(dish.price) !== item.unit_price)
+      problems.push(
+        `The price of ${item.dish_name} has changed to ₹${Number(dish.price).toFixed(2)}. Remove it and add it again.`,
+      );
+    for (const p of [
+      checkAllergenViolation(dish, user.allergens),
+      checkDietaryViolation(dish, user.dietary_preference),
+    ])
+      if (p) problems.push(`${item.dish_name}: ${p}`);
+    return problems;
+  });
+}
+
+// ------------------------------------------------------- the person's own yes
+
+const plainWords = (message: string) =>
+  message
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const OVER_BUDGET_YES =
+  /^(yes )?(i )?(confirm|approve|place it|place the order|go ahead)( (it|order|the order|my order))? (over (my )?budget|anyway|high value( order)?)$/;
+const PLAIN_YES =
+  /^(yes|y|yes please|yep|yeah|go ahead|yes go ahead|(yes )?confirm(ed)?( (it|order|the order|my order))?|((yes|ok|okay) )?place (it|order|the order|my order)|(yes )?confirm and place( the order)?)( please)?$/;
+
+/** True only when the whole message approves an order that is over budget or high in value. */
+export const isOverBudgetApproval = (message: string) => OVER_BUDGET_YES.test(plainWords(message));
+
+/** True only when the whole message is a yes to placing the order. Anything else is not consent. */
+export const isExplicitConfirmation = (message: string) =>
+  PLAIN_YES.test(plainWords(message)) || isOverBudgetApproval(message);
 
 // ------------------------------------------------------------- order status
 

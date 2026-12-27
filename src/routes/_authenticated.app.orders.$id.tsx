@@ -12,7 +12,13 @@ export const Route = createFileRoute("/_authenticated/app/orders/$id")({
   component: OrderTrackPage,
 });
 
-const STATUS_STEPS: OrderStatus[] = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
+const STATUS_STEPS: OrderStatus[] = [
+  "PLACED",
+  "ACCEPTED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+];
 
 function OrderTrackPage() {
   const { id } = Route.useParams();
@@ -55,7 +61,8 @@ function OrderTrackPage() {
     </Link>
   );
 
-  if (isPending) return <div className="animate-pulse p-8 text-muted-foreground">Loading order...</div>;
+  if (isPending)
+    return <div className="animate-pulse p-8 text-muted-foreground">Loading order...</div>;
   if (isError || !data.ok)
     return (
       <div className="p-4 sm:p-8">
@@ -75,13 +82,18 @@ function OrderTrackPage() {
       </h1>
       <p className="mb-8 text-sm text-muted-foreground">
         {order.restaurant_name}
-        {order.status !== "DELIVERED" && order.status !== "CANCELLED" && order.estimated_delivery_minutes
+        {order.status !== "DELIVERED" &&
+        order.status !== "CANCELLED" &&
+        order.estimated_delivery_minutes
           ? ` • arrives in about ${formatEta(order.estimated_delivery_minutes)}`
           : ""}
       </p>
 
       {order.status !== "CANCELLED" ? (
-        <div className="surface mb-6 p-4 sm:p-6" aria-label={`Status: ${orderStatusLabel(order.status)}`}>
+        <div
+          className="surface mb-6 p-4 sm:p-6"
+          aria-label={`Status: ${orderStatusLabel(order.status)}`}
+        >
           <div className="flex items-start">
             {STATUS_STEPS.map((step, i) => (
               <div key={step} className="flex flex-1 items-start last:flex-none">
@@ -100,7 +112,9 @@ function OrderTrackPage() {
                   </span>
                 </div>
                 {i < STATUS_STEPS.length - 1 && (
-                  <div className={`mt-2.5 h-0.5 flex-1 ${activeIdx > i ? "bg-success" : "bg-accent"}`} />
+                  <div
+                    className={`mt-2.5 h-0.5 flex-1 ${activeIdx > i ? "bg-success" : "bg-accent"}`}
+                  />
                 )}
               </div>
             ))}
@@ -113,7 +127,9 @@ function OrderTrackPage() {
             <div>
               <div className="font-semibold text-destructive">Order Cancelled</div>
               {order.cancellation_reason && (
-                <div className="mt-0.5 text-xs text-muted-foreground">{order.cancellation_reason}</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">
+                  {order.cancellation_reason}
+                </div>
               )}
             </div>
           </div>

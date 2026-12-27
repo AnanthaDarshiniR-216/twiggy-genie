@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { AllergenPicker, CityPicker, DietPicker } from "@/components/profile-fields";
+import { LocationPicker } from "@/components/location-picker";
+import { McpAccess } from "@/components/mcp-access";
+import { AllergenPicker, DietPicker } from "@/components/profile-fields";
 import {
   clearMyPreferences,
   getMyPreferences,
@@ -23,7 +25,10 @@ interface Form {
   dietary_preference: Diet;
   allergens: string[];
   default_budget: number;
-  city: string;
+  street: string;
+  area: string;
+  state: string;
+  pincode: string;
 }
 
 function ProfilePage() {
@@ -33,7 +38,10 @@ function ProfilePage() {
   const fetchPrefs = useServerFn(getMyPreferences);
   const clearPrefs = useServerFn(clearMyPreferences);
 
-  const { data: profile, isPending } = useQuery({ queryKey: ["profile"], queryFn: () => fetchProfile() });
+  const { data: profile, isPending } = useQuery({
+    queryKey: ["profile"],
+    queryFn: () => fetchProfile(),
+  });
   const { data: prefs } = useQuery({ queryKey: ["preferences"], queryFn: () => fetchPrefs() });
   const [form, setForm] = useState<Form | null>(null);
 
@@ -44,12 +52,22 @@ function ProfilePage() {
         dietary_preference: profile.dietary_preference,
         allergens: profile.allergens,
         default_budget: profile.default_budget,
-        city: profile.city,
+        street: profile.delivery_address?.street ?? "",
+        area: profile.delivery_address?.city ?? "",
+        state: profile.delivery_address?.state ?? "",
+        pincode: profile.delivery_address?.pincode ?? "",
       });
   }, [profile, form]);
 
   const save = useMutation({
-    mutationFn: (f: Form) => saveProfile({ data: { ...f, name: f.name.trim() || "You" } }),
+    mutationFn: ({ street, area, state, pincode, ...f }: Form) =>
+      saveProfile({
+        data: {
+          ...f,
+          name: f.name.trim() || "You",
+          delivery_address: { label: "Home", street, city: area, state, pincode },
+        },
+      }),
     onSuccess: async (res) => {
       if (!res.ok) {
         toast.error(res.error);
@@ -74,7 +92,8 @@ function ProfilePage() {
     onError: () => toast.error("Could not clear preferences"),
   });
 
-  if (isPending || !form) return <div className="animate-pulse p-8 text-muted-foreground">Loading profile...</div>;
+  if (isPending || !form)
+    return <div className="animate-pulse p-8 text-muted-foreground">Loading profile...</div>;
 
   return (
     <div className="max-w-2xl p-4 sm:p-8">
@@ -102,7 +121,10 @@ function ProfilePage() {
         </div>
         <div>
           <p className="mb-3 text-sm font-medium text-foreground/80">Allergens</p>
-          <AllergenPicker value={form.allergens} onChange={(a) => setForm({ ...form, allergens: a })} />
+          <AllergenPicker
+            value={form.allergens}
+            onChange={(a) => setForm({ ...form, allergens: a })}
+          />
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
@@ -115,12 +137,33 @@ function ProfilePage() {
               className="input-field"
               min={0}
               value={form.default_budget}
-              onChange={(e) => setForm({ ...form, default_budget: Math.max(0, Number(e.target.value)) })}
+              onChange={(e) =>
+                setForm({ ...form, default_budget: Math.max(0, Number(e.target.value)) })
+              }
             />
           </div>
-          <div>
-            <p className="mb-2 text-sm font-medium text-foreground/80">City</p>
-            <CityPicker value={form.city} onChange={(c) => setForm({ ...form, city: c })} />
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-medium text-foreground/80">Delivery address</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                ["street", "House and street"],
+                ["area", "Town or city"],
+                ["state", "State"],
+                ["pincode", "PIN code"],
+              ] as const
+            ).map(([key, label]) => (
+              <input
+                key={key}
+                aria-label={label}
+                placeholder={label}
+                className="input-field"
+                maxLength={key === "pincode" ? 12 : 100}
+                value={form[key]}
+                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+              />
+            ))}
           </div>
         </div>
         <button onClick={() => save.mutate(form)} disabled={save.isPending} className="btn-primary">
@@ -128,6 +171,13 @@ function ProfilePage() {
           {save.isPending ? "Saving..." : "Save changes"}
         </button>
       </div>
+
+      <div className="surface mb-6 p-6">
+        <h2 className="mb-3 font-semibold text-foreground">Your location</h2>
+        <LocationPicker current={profile?.location_label ?? profile?.city ?? ""} />
+      </div>
+
+      <McpAccess />
 
       {prefs?.last_order_summary && (
         <div className="surface p-6">

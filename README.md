@@ -1,56 +1,71 @@
 # Twiggy Genie
 
-Still to do, and only you can do these:
+Food ordering by chat. Ordering uses a dataset catalogue and is **simulated**: no real
+restaurant receives an order.
 
-  1. Get an LLM key. A free Gemini key from aistudio.google.com works. Then run $env:LLM_API_KEY="..."; npm run eval -- --write-readme. That runs the real
-  evals and fills the README with honest numbers.
-  2. Push the repo. Create a public repo under AnanthaDarshiniR-216 after the brief unlocks, then run:
+Stack: React 19, TanStack Start, Lovable Cloud (Supabase), Lovable AI Gateway.
+Built with [Lovable](https://lovable.dev/projects/ccb14059-fb3b-49f2-be73-11b6e3fc3926).
 
-     cd C:\Users\annkanna\Downloads\Darshini\twiggy-genie
-     git remote add origin https://github.com/AnanthaDarshiniR-216/<repo>.git
-     git push -u origin master
+Created by **DarshiniRagu**.
 
-  3. Deploy. On Render, choose New, then Blueprint, pick the repo, and set LLM_API_KEY. Afterwards, replace <LIVE_URL> in the README with the real address.
+## Features
 
-  Open risks:
+- Genie chat: search, menus, cart changes, preview, confirm and track.
+- Location by browser or any typed town; real nearby restaurants from Google Maps.
+- MCP server at `/mcp` (Streamable HTTP).
 
-  - The model-dependent behaviour, such as asking one clarifying question and tool choice, is untested until you run the evals. I'll tune the prompt from
-  the failures once you share them.
-  - The commit author email is a placeholder, noreply@example.com. Set your own with git config before pushing.To get chat working:
+Google Maps places are for discovery only. Ordering uses the demo catalogue.
 
-  1. Get a free Gemini key. Go to https://aistudio.google.com/apikey (https://aistudio.google.com/apikey), sign in with a Google account, click Create API
-  key, and copy it.
-  2. Paste it into the .env file. Open C:\Users\annkanna\Downloads\Darshini\twiggy-genie\.env in Notepad and fill in this line:
+## Connect an MCP client
 
-     LLM_API_KEY=your-key-here
+Create a token on the Profile page, then point your client at `https://<your-site>/mcp`
+with the header `Authorization: Bearer <token>`. Tokens last 7 days; changing
+`MCP_TOKEN_SECRET` cancels all of them. Over-budget orders must be approved on the website.
+Keep your AI app's tool approval on: it is what confirms an order there.
 
-     Save the file. It is git-ignored, so the key won't be pushed to GitHub.
+## Known gaps
 
-  3. Restart the server. In the terminal running npm start, press Ctrl+C, then run npm start again.
-  4. Try a chat message, for example: "order something spicy under 300 that arrives in 30 minutes".
+- The 120-restaurant dataset lives only in the cloud database; no import script is included.
+- Not yet tested against the live database, AI model or Google Maps.
+- AI behaviour has no automated evaluations.
 
-  When you deploy to Render, set LLM_API_KEY in Render's environment settings, not in the repo.
+## Run locally
 
-  Once chat works, run npm run eval -- --write-readme in a second terminal. That runs the real evals and puts the results in the README. Share any failures
-  and I'll tune the prompt.
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/ccb14059-fb3b-49f2-be73-11b6e3fc3926).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Needs Node 22.12+ and [Bun](https://bun.sh).
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+# Put the three secrets listed in .env.example into a new file, .env.local
+bun --env-file=.env.local run dev
 ```
+
+Without those secrets the pages load, but data, chat and maps do not work.
+
+## Checks
+
+```sh
+bun run test       # rules, ordering, chat safety and limits (no network needed)
+npx tsc --noEmit
+bun run build
+bun run lint
+```
+
+`bun run lint` reports no errors (7 fast-refresh warnings).
+
+## Secrets
+
+`.env` is committed on purpose and holds public values only; a test enforces this.
+Do not gitignore it, or Lovable builds lose those values. Real secrets belong in
+Lovable's Cloud > Secrets, or `.env.local` on your machine.
+
+## Ordering safety
+
+- Placing needs a preview's confirmation ID (single use, 10 minutes, same cart).
+- In chat, the server also needs your own reply, such as "confirm order", directly after the preview.
+- Over budget or above ₹2,000 needs a separate approval.
+- Availability, price, diet and allergens are checked against the current menu.
+- AI chat and map calls are limited per person and overall (`src/lib/twiggy/limits.server.ts`).
+
+## Database
+
+Schema changes are made through Lovable (see `AGENTS.md`). Pending: `docs/PHASE-1.md`.

@@ -33,6 +33,15 @@ export const updateMyProfile = createServerFn({ method: "POST" })
         allergens: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
         default_budget: z.number().min(0).max(1_000_000).optional(),
         city: z.string().trim().min(1).max(100).optional(),
+        delivery_address: z
+          .object({
+            label: z.string().trim().max(40).default("Home"),
+            street: z.string().trim().max(200),
+            city: z.string().trim().max(100),
+            state: z.string().trim().max(100),
+            pincode: z.string().trim().max(12),
+          })
+          .optional(),
       })
       .parse(d),
   )
@@ -89,7 +98,10 @@ export const listRestaurants = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const profile = await svc.getProfile(context.userId);
-    return svc.searchRestaurants({ ...data, city: data.city ?? profile.city }, svc.originOf(profile));
+    return svc.searchRestaurants(
+      { ...data, city: data.city ?? profile.city },
+      svc.originOf(profile),
+    );
   });
 
 export const getRestaurantMenu = createServerFn({ method: "GET" })
@@ -117,7 +129,9 @@ export const addCartItem = createServerFn({ method: "POST" })
 
 export const setCartItemQuantity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ dishId: id, quantity: z.number().int().min(0).max(50) }).parse(d))
+  .inputValidator((d) =>
+    z.object({ dishId: id, quantity: z.number().int().min(0).max(50) }).parse(d),
+  )
   .handler(async ({ data, context }) =>
     attempt(() => svc.updateCartItem(context.userId, data.dishId, data.quantity)),
   );
@@ -132,9 +146,20 @@ export const previewMyOrder = createServerFn({ method: "POST" })
 
 export const placeMyOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ confirmationId: z.string().min(1).max(100) }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        confirmationId: z.string().min(1).max(100),
+        approveOverBudget: z.boolean().default(false),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) =>
-    attempt(() => svc.placeOrder(context.userId, data.confirmationId)),
+    attempt(() =>
+      svc.placeOrder(context.userId, data.confirmationId, {
+        overBudgetApproved: data.approveOverBudget,
+      }),
+    ),
   );
 
 export const listMyOrders = createServerFn({ method: "GET" })
@@ -144,7 +169,9 @@ export const listMyOrders = createServerFn({ method: "GET" })
 export const getMyOrder = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ orderId: id }).parse(d))
-  .handler(async ({ data, context }) => attempt(() => svc.trackOrder(context.userId, data.orderId)));
+  .handler(async ({ data, context }) =>
+    attempt(() => svc.trackOrder(context.userId, data.orderId)),
+  );
 
 export const cancelMyOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -160,3 +187,13 @@ export const getMyPreferences = createServerFn({ method: "GET" })
 export const clearMyPreferences = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => attempt(() => svc.clearPreferences(context.userId)));
+
+/** A token that lets the person's own AI app use Twiggy as them, over MCP. */
+export const createMcpToken = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) =>
+    attempt(async () => {
+      const { signMcpToken } = await import("./twiggy/mcp-token.server");
+      return signMcpToken(context.userId);
+    }),
+  );

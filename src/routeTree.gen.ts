@@ -11,11 +11,14 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated.app'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedAppChatRouteImport } from './routes/_authenticated.app.chat'
+import { Route as AuthenticatedAppNearbyRouteImport } from './routes/_authenticated.app.nearby'
 import { Route as AuthenticatedAppProfileRouteImport } from './routes/_authenticated.app.profile'
 import { Route as AuthenticatedAppOrdersIndexRouteImport } from './routes/_authenticated.app.orders.index'
 import { Route as AuthenticatedAppOrdersIdRouteImport } from './routes/_authenticated.app.orders.$id'
@@ -31,9 +34,19 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -54,6 +67,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
 const AuthenticatedAppChatRoute = AuthenticatedAppChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppNearbyRoute = AuthenticatedAppNearbyRouteImport.update({
+  id: '/nearby',
+  path: '/nearby',
   getParentRoute: () => AuthenticatedAppRoute,
 } as any)
 const AuthenticatedAppProfileRoute = AuthenticatedAppProfileRouteImport.update({
@@ -88,11 +106,14 @@ const AuthenticatedAppRestaurantsIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/app': typeof AuthenticatedAppRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/app/chat': typeof AuthenticatedAppChatRoute
+  '/app/nearby': typeof AuthenticatedAppNearbyRoute
   '/app/profile': typeof AuthenticatedAppProfileRoute
   '/app/orders/$id': typeof AuthenticatedAppOrdersIdRoute
   '/app/restaurants/$id': typeof AuthenticatedAppRestaurantsIdRoute
@@ -101,11 +122,14 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/app': typeof AuthenticatedAppRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/app/chat': typeof AuthenticatedAppChatRoute
+  '/app/nearby': typeof AuthenticatedAppNearbyRoute
   '/app/profile': typeof AuthenticatedAppProfileRoute
   '/app/orders/$id': typeof AuthenticatedAppOrdersIdRoute
   '/app/restaurants/$id': typeof AuthenticatedAppRestaurantsIdRoute
@@ -116,11 +140,14 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/about': typeof AboutRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/register': typeof RegisterRoute
   '/_authenticated/app': typeof AuthenticatedAppRouteWithChildren
   '/api/chat': typeof ApiChatRoute
   '/_authenticated/app/chat': typeof AuthenticatedAppChatRoute
+  '/_authenticated/app/nearby': typeof AuthenticatedAppNearbyRoute
   '/_authenticated/app/profile': typeof AuthenticatedAppProfileRoute
   '/_authenticated/app/orders/$id': typeof AuthenticatedAppOrdersIdRoute
   '/_authenticated/app/restaurants/$id': typeof AuthenticatedAppRestaurantsIdRoute
@@ -131,11 +158,14 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/login'
+    | '/mcp'
     | '/register'
     | '/app'
     | '/api/chat'
     | '/app/chat'
+    | '/app/nearby'
     | '/app/profile'
     | '/app/orders/$id'
     | '/app/restaurants/$id'
@@ -144,11 +174,14 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/login'
+    | '/mcp'
     | '/register'
     | '/app'
     | '/api/chat'
     | '/app/chat'
+    | '/app/nearby'
     | '/app/profile'
     | '/app/orders/$id'
     | '/app/restaurants/$id'
@@ -158,11 +191,14 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/about'
     | '/login'
+    | '/mcp'
     | '/register'
     | '/_authenticated/app'
     | '/api/chat'
     | '/_authenticated/app/chat'
+    | '/_authenticated/app/nearby'
     | '/_authenticated/app/profile'
     | '/_authenticated/app/orders/$id'
     | '/_authenticated/app/restaurants/$id'
@@ -173,7 +209,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  AboutRoute: typeof AboutRoute
   LoginRoute: typeof LoginRoute
+  McpRoute: typeof McpRoute
   RegisterRoute: typeof RegisterRoute
   ApiChatRoute: typeof ApiChatRoute
 }
@@ -194,11 +232,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -227,6 +279,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/app/chat'
       preLoaderRoute: typeof AuthenticatedAppChatRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/nearby': {
+      id: '/_authenticated/app/nearby'
+      path: '/nearby'
+      fullPath: '/app/nearby'
+      preLoaderRoute: typeof AuthenticatedAppNearbyRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/app/profile': {
@@ -269,6 +328,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedAppRouteChildren {
   AuthenticatedAppChatRoute: typeof AuthenticatedAppChatRoute
+  AuthenticatedAppNearbyRoute: typeof AuthenticatedAppNearbyRoute
   AuthenticatedAppProfileRoute: typeof AuthenticatedAppProfileRoute
   AuthenticatedAppOrdersIdRoute: typeof AuthenticatedAppOrdersIdRoute
   AuthenticatedAppRestaurantsIdRoute: typeof AuthenticatedAppRestaurantsIdRoute
@@ -278,6 +338,7 @@ interface AuthenticatedAppRouteChildren {
 
 const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppChatRoute: AuthenticatedAppChatRoute,
+  AuthenticatedAppNearbyRoute: AuthenticatedAppNearbyRoute,
   AuthenticatedAppProfileRoute: AuthenticatedAppProfileRoute,
   AuthenticatedAppOrdersIdRoute: AuthenticatedAppOrdersIdRoute,
   AuthenticatedAppRestaurantsIdRoute: AuthenticatedAppRestaurantsIdRoute,
@@ -303,7 +364,9 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  AboutRoute: AboutRoute,
   LoginRoute: LoginRoute,
+  McpRoute: McpRoute,
   RegisterRoute: RegisterRoute,
   ApiChatRoute: ApiChatRoute,
 }

@@ -1,9 +1,10 @@
+import { CITIES } from "@/lib/twiggy/rules";
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { MailCheck } from "lucide-react";
 import { toast } from "sonner";
 import { BrandName } from "@/components/brand";
-import { AllergenPicker, CityPicker, DietPicker } from "@/components/profile-fields";
+import { AllergenPicker, DietPicker } from "@/components/profile-fields";
 import { supabase } from "@/integrations/supabase/client";
 import type { Diet } from "@/lib/twiggy/rules";
 
@@ -81,7 +82,9 @@ function RegisterPage() {
         {sentTo ? (
           <div className="surface p-8 text-center">
             <MailCheck size={36} className="mx-auto mb-4 text-primary-soft" />
-            <h1 className="font-display mb-2 text-2xl font-bold text-foreground">Check your email</h1>
+            <h1 className="font-display mb-2 text-2xl font-bold text-foreground">
+              Check your email
+            </h1>
             <p className="text-sm text-muted-foreground">
               We sent a confirmation link to <span className="text-foreground">{sentTo}</span>. Open
               it to finish creating your account, then sign in.
@@ -92,14 +95,19 @@ function RegisterPage() {
           </div>
         ) : (
           <div className="surface p-6 sm:p-8">
-            <h1 className="font-display mb-2 text-2xl font-bold text-foreground">Create your account</h1>
+            <h1 className="font-display mb-2 text-2xl font-bold text-foreground">
+              Create your account
+            </h1>
             <p className="mb-8 text-sm text-muted-foreground">
               Set up your profile for personalized AI recommendations
             </p>
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label htmlFor="name" className="mb-2 block text-sm font-medium text-foreground/80">
+                  <label
+                    htmlFor="name"
+                    className="mb-2 block text-sm font-medium text-foreground/80"
+                  >
                     Full Name
                   </label>
                   <input
@@ -113,7 +121,10 @@ function RegisterPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="email" className="mb-2 block text-sm font-medium text-foreground/80">
+                  <label
+                    htmlFor="email"
+                    className="mb-2 block text-sm font-medium text-foreground/80"
+                  >
                     Email
                   </label>
                   <input
@@ -128,7 +139,10 @@ function RegisterPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="password" className="mb-2 block text-sm font-medium text-foreground/80">
+                  <label
+                    htmlFor="password"
+                    className="mb-2 block text-sm font-medium text-foreground/80"
+                  >
                     Password
                   </label>
                   <input
@@ -165,7 +179,10 @@ function RegisterPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="budget" className="mb-2 block text-sm font-medium text-foreground/80">
+                  <label
+                    htmlFor="budget"
+                    className="mb-2 block text-sm font-medium text-foreground/80"
+                  >
                     Default Budget (₹)
                   </label>
                   <input
@@ -179,7 +196,21 @@ function RegisterPage() {
                 </div>
                 <div>
                   <p className="mb-2 text-sm font-medium text-foreground/80">City</p>
-                  <CityPicker value={form.city} onChange={(c) => setForm({ ...form, city: c })} />
+                  <input
+                    aria-label="Town or city"
+                    className="input-field"
+                    list="towns"
+                    placeholder="Any town or city"
+                    required
+                    maxLength={100}
+                    value={form.city}
+                    onChange={(e) => ((c) => setForm({ ...form, city: c }))(e.target.value)}
+                  />
+                  <datalist id="towns">
+                    {CITIES.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
                 </div>
               </div>
 

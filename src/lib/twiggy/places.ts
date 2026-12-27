@@ -13,6 +13,7 @@ export interface NearbyPlace {
   open_now: boolean | null;
   distance_km: number | null;
   maps_url: string | null;
+  directions_url: string;
   summary: string | null;
   vegetarian_friendly: boolean | null;
   delivery: boolean | null;
@@ -41,8 +42,14 @@ export function searchBox(origin: LatLng, km: number) {
   const dLat = km / 111;
   const dLng = km / (111 * Math.max(0.2, Math.cos((origin.lat * Math.PI) / 180)));
   return {
-    low: { latitude: Math.max(-90, origin.lat - dLat), longitude: Math.max(-180, origin.lng - dLng) },
-    high: { latitude: Math.min(90, origin.lat + dLat), longitude: Math.min(180, origin.lng + dLng) },
+    low: {
+      latitude: Math.max(-90, origin.lat - dLat),
+      longitude: Math.max(-180, origin.lng - dLng),
+    },
+    high: {
+      latitude: Math.min(90, origin.lat + dLat),
+      longitude: Math.min(180, origin.lng + dLng),
+    },
   };
 }
 
@@ -65,7 +72,9 @@ function googleMapsLink(v: unknown): string | null {
   try {
     const u = new URL(s);
     const host = u.hostname.toLowerCase();
-    return u.protocol === "https:" && (host === "google.com" || host.endsWith(".google.com")) ? s : null;
+    return u.protocol === "https:" && (host === "google.com" || host.endsWith(".google.com"))
+      ? s
+      : null;
   } catch {
     return null;
   }
@@ -85,7 +94,9 @@ export function toNearbyPlace(raw: unknown, origin: LatLng): NearbyPlace | null 
     id,
     name: sanitizeUntrustedText(name).slice(0, 120),
     kind: str(obj(p["primaryTypeDisplayName"])["text"]),
-    address: sanitizeUntrustedText(str(p["shortFormattedAddress"]) ?? str(p["formattedAddress"]) ?? "").slice(0, 200),
+    address: sanitizeUntrustedText(
+      str(p["shortFormattedAddress"]) ?? str(p["formattedAddress"]) ?? "",
+    ).slice(0, 200),
     rating: num(p["rating"]),
     rating_count: num(p["userRatingCount"]),
     price: PRICE[str(p["priceLevel"]) ?? ""] ?? null,
@@ -95,6 +106,11 @@ export function toNearbyPlace(raw: unknown, origin: LatLng): NearbyPlace | null 
         ? Math.round(haversineKm(origin, { lat, lng }) * 10) / 10
         : null,
     maps_url: googleMapsLink(p["googleMapsUri"]),
+    directions_url: `https://www.google.com/maps/dir/?${new URLSearchParams({
+      api: "1",
+      destination: name,
+      destination_place_id: id,
+    })}`,
     summary: summary ? sanitizeUntrustedText(summary).slice(0, 300) : null,
     vegetarian_friendly: bool(p["servesVegetarianFood"]),
     delivery: bool(p["delivery"]),

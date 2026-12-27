@@ -53,7 +53,7 @@ export function useCart() {
   });
 
   const placeOrder = useMutation({
-    mutationFn: (confirmationId: string) => place({ data: { confirmationId } }),
+    mutationFn: (v: { confirmationId: string; approveOverBudget: boolean }) => place({ data: v }),
     onSuccess: async (res) => {
       if (!res.ok) {
         toast.error(res.error);

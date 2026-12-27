@@ -1,8 +1,8 @@
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { LogOut, MessageCircle, ShoppingBag, User, UtensilsCrossed } from "lucide-react";
-import { BrandMark } from "@/components/brand";
+import { LogOut, MapPin, MessageCircle, ShoppingBag, User, UtensilsCrossed } from "lucide-react";
+import { BrandMark, CREATOR } from "@/components/brand";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyProfile } from "@/lib/twiggy.functions";
 
@@ -13,6 +13,7 @@ export const Route = createFileRoute("/_authenticated/app")({
 const navItems = [
   { to: "/app/chat", icon: MessageCircle, label: "Genie Chat" },
   { to: "/app/restaurants", icon: UtensilsCrossed, label: "Restaurants" },
+  { to: "/app/nearby", icon: MapPin, label: "Nearby" },
   { to: "/app/orders", icon: ShoppingBag, label: "My Orders" },
   { to: "/app/profile", icon: User, label: "Profile" },
 ] as const;
@@ -42,8 +43,12 @@ function AppLayout() {
         <div className="flex items-center gap-3 border-b border-border px-6 py-5">
           <BrandMark />
           <div>
-            <div className="font-display text-lg leading-tight font-bold text-foreground">Twiggy</div>
-            <div className="text-xs font-medium tracking-widest text-primary-soft uppercase">Genie</div>
+            <div className="font-display text-lg leading-tight font-bold text-foreground">
+              Twiggy
+            </div>
+            <div className="text-xs font-medium tracking-widest text-primary-soft uppercase">
+              Genie
+            </div>
           </div>
         </div>
         <nav className="flex-1 space-y-1 px-3 py-4">
@@ -67,7 +72,9 @@ function AppLayout() {
               {profile?.name?.[0]?.toUpperCase() ?? "U"}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium text-foreground">{profile?.name || "You"}</div>
+              <div className="truncate text-sm font-medium text-foreground">
+                {profile?.name || "You"}
+              </div>
               <div className="truncate text-xs text-muted-foreground">
                 {profile ? (DIET_LABEL[profile.dietary_preference] ?? "") : ""}
               </div>
@@ -80,6 +87,9 @@ function AppLayout() {
             <LogOut size={15} />
             Sign out
           </button>
+          <Link to="/about" className="mt-2 block px-3 text-xs text-muted-foreground underline">
+            Created by {CREATOR}
+          </Link>
         </div>
       </aside>
 

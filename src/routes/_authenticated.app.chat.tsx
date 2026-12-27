@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle, Loader2, Send, ShoppingCart, Sparkles, XCircle } from "lucide-react";
+import { ChatCardView } from "@/components/chat-card";
 import { CartPanel } from "@/components/cart-panel";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { CART_KEY, useCart } from "@/hooks/use-cart";
 import { supabase } from "@/integrations/supabase/client";
-import type { ChatChunk } from "@/lib/twiggy/agent.server";
+import type { ChatCard, ChatChunk } from "@/lib/twiggy/agent.server";
 
 export const Route = createFileRoute("/_authenticated/app/chat")({
   head: () => ({ meta: [{ title: "Genie Chat — Twiggy Genie" }] }),
@@ -27,10 +28,12 @@ interface ChatMessage {
   toolCalls: ToolCall[];
   streaming: boolean;
   orderId?: string;
+  cards?: ChatCard[];
 }
 
 const SUGGESTED_PROMPTS = [
-  "Find vegetarian restaurants near me",
+  "Find real restaurants near me",
+  "Suggest a comforting dinner",
   "I want something spicy under ₹300",
   "Show me Jain food options with no peanuts",
   "Find restaurants with rating above 4",
@@ -39,7 +42,7 @@ const SUGGESTED_PROMPTS = [
 ];
 
 const WELCOME =
-  "Hi! I'm Genie 🧞 — your AI food ordering companion. Tell me what you're craving, and I'll find the perfect meal for you!\n\nTry: \"I want vegetarian food under ₹300\" or \"Find spicy dishes near me\"";
+  'Hi! I\'m Genie 🧞 — your AI food ordering companion. Tell me what you\'re craving, and I\'ll find the perfect meal for you!\n\nTry: "I want vegetarian food under ₹300" or "Find spicy dishes near me"';
 
 let nextId = 0;
 const newId = () => `m${++nextId}`;
@@ -52,7 +55,9 @@ function ToolCallBadge({ call }: { call: ToolCall }) {
         ? "border-success/30 bg-success/10 text-success"
         : "border-destructive/30 bg-destructive/10 text-destructive";
   return (
-    <div className={`flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 text-xs ${state}`}>
+    <div
+      className={`flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 text-xs ${state}`}
+    >
       {call.success === undefined ? (
         <Loader2 size={11} className="animate-spin" />
       ) : call.success ? (
@@ -65,7 +70,29 @@ function ToolCallBadge({ call }: { call: ToolCall }) {
   );
 }
 
-function MessageBubble({ msg }: { msg: ChatMessage }) {
+// The conversation survives page changes and refreshes, until the tab closes.
+const STORE = "twiggy-chat";
+interface Saved {
+  userId: string;
+  conversationId: string | null;
+  messages: ChatMessage[];
+}
+function loadSaved(userId: string): Saved | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORE) ?? "null") as Saved | null;
+    return saved?.userId === userId ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function MessageBubble({
+  msg,
+  onPlaced,
+}: {
+  msg: ChatMessage;
+  onPlaced: (orderId: string) => void;
+}) {
   const isUser = msg.role === "user";
   return (
     <div
@@ -76,9 +103,14 @@ function MessageBubble({ msg }: { msg: ChatMessage }) {
           <Sparkles size={13} className="text-primary-foreground" />
         </div>
       )}
-      <div className={`flex max-w-[85%] flex-col gap-2 sm:max-w-[75%] ${isUser ? "items-end" : "items-start"}`}>
+      <div
+        className={`flex max-w-[85%] flex-col gap-2 sm:max-w-[75%] ${isUser ? "items-end" : "items-start"}`}
+      >
         {msg.toolCalls.map((tc, i) => (
-          <ToolCallBadge key={i} call={tc} />
+          <div key={i}>
+            <ToolCallBadge call={tc} />
+            {tc.error && <p className="mt-1 text-xs text-destructive">{tc.error}</p>}
+          </div>
         ))}
         {(msg.content || msg.streaming) && (
           <div
@@ -105,6 +137,9 @@ function MessageBubble({ msg }: { msg: ChatMessage }) {
             )}
           </div>
         )}
+        {msg.cards?.map((card, i) => (
+          <ChatCardView key={i} card={card} onPlaced={onPlaced} />
+        ))}
       </div>
     </div>
   );
@@ -118,6 +153,34 @@ function ChatPage() {
   const [isStreaming, setIsStreaming] = useState(false);
   const conversationId = useRef<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const userId = useRef<string | null>(null);
+
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data }) => {
+      userId.current = data.session?.user.id ?? null;
+      const saved = userId.current ? loadSaved(userId.current) : null;
+      if (!saved) return;
+      conversationId.current = saved.conversationId;
+      nextId = saved.messages.length + 1000;
+      setMessages(saved.messages);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!userId.current || isStreaming || messages.length <= 1) return;
+    try {
+      sessionStorage.setItem(
+        STORE,
+        JSON.stringify({
+          userId: userId.current,
+          conversationId: conversationId.current,
+          messages,
+        }),
+      );
+    } catch {
+      // storage is optional
+    }
+  }, [messages, isStreaming]);
   const queryClient = useQueryClient();
   const { cart } = useCart();
   const itemCount = cart.data?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
@@ -139,7 +202,11 @@ function ChatPage() {
         ...m,
         toolCalls: [...m.toolCalls, { tool: chunk.tool, label: chunk.label }],
       }));
+    } else if (chunk.type === "card") {
+      patch(id, (m) => ({ ...m, cards: [...(m.cards ?? []), chunk.card] }));
     } else if (chunk.type === "tool_result") {
+      // show cart changes as they happen
+      void queryClient.invalidateQueries({ queryKey: CART_KEY });
       patch(id, (m) => {
         let idx = -1;
         m.toolCalls.forEach((tc, i) => {
@@ -155,7 +222,10 @@ function ChatPage() {
         };
       });
     } else if (chunk.type === "error") {
-      patch(id, (m) => ({ ...m, content: m.content ? `${m.content}\n\n${chunk.content}` : chunk.content }));
+      patch(id, (m) => ({
+        ...m,
+        content: m.content ? `${m.content}\n\n${chunk.content}` : chunk.content,
+      }));
     }
   };
 
@@ -182,6 +252,11 @@ function ChatPage() {
         },
         body: JSON.stringify({ message, conversation_id: conversationId.current }),
       });
+      if (response.status === 429) {
+        const body = (await response.json()) as { error?: string };
+        patch(assistantId, (m) => ({ ...m, content: body.error ?? "Please try again later." }));
+        return;
+      }
       if (!response.ok || !response.body) throw new Error("chat request failed");
 
       const reader = response.body.getReader();
@@ -213,7 +288,9 @@ function ChatPage() {
       patch(assistantId, (m) => ({
         ...m,
         streaming: false,
-        toolCalls: m.toolCalls.map((tc) => (tc.success === undefined ? { ...tc, success: false } : tc)),
+        toolCalls: m.toolCalls.map((tc) =>
+          tc.success === undefined ? { ...tc, success: false } : tc,
+        ),
       }));
       setIsStreaming(false);
       await Promise.all([
@@ -268,7 +345,7 @@ function ChatPage() {
 
         <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6" aria-live="polite">
           {messages.map((msg) => (
-            <MessageBubble key={msg.id} msg={msg} />
+            <MessageBubble key={msg.id} msg={msg} onPlaced={handleOrderPlaced} />
           ))}
           <div ref={bottomRef} />
         </div>

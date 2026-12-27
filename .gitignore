@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets. .env itself stays tracked: Lovable builds need its public VITE_* values.
+.env.*
+!.env.example

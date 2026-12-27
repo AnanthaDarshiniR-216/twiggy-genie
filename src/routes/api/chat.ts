@@ -18,6 +18,16 @@ export const Route = createFileRoute("/api/chat")({
         const parsed = Body.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return Response.json({ error: "Invalid message." }, { status: 400 });
 
+        const { enforceLimit } = await import("@/lib/twiggy/limits.server");
+        const { AppError } = await import("@/lib/twiggy/service.server");
+        try {
+          await enforceLimit(userId, "chat");
+        } catch (e) {
+          if (e instanceof AppError)
+            return Response.json({ error: e.message }, { status: e.status });
+          throw e;
+        }
+
         const { runGenie } = await import("@/lib/twiggy/agent.server");
         const encoder = new TextEncoder();
         const body = new ReadableStream<Uint8Array>({

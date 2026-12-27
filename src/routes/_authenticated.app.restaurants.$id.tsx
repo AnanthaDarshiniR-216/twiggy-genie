@@ -31,7 +31,8 @@ function RestaurantDetailPage() {
     </Link>
   );
 
-  if (isPending) return <div className="animate-pulse p-8 text-muted-foreground">Loading menu...</div>;
+  if (isPending)
+    return <div className="animate-pulse p-8 text-muted-foreground">Loading menu...</div>;
   if (isError || !data.ok)
     return (
       <div className="p-4 sm:p-8">
@@ -59,7 +60,11 @@ function RestaurantDetailPage() {
         <div className="flex items-start gap-4">
           <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-accent text-3xl">
             {restaurant.image_url ? (
-              <img src={restaurant.image_url} alt={restaurant.name} className="h-full w-full object-cover" />
+              <img
+                src={restaurant.image_url}
+                alt={restaurant.name}
+                className="h-full w-full object-cover"
+              />
             ) : (
               "🍽️"
             )}
@@ -68,12 +73,17 @@ function RestaurantDetailPage() {
             <div className="mb-1 flex flex-wrap items-center gap-3">
               <h1 className="font-display text-2xl font-bold text-foreground">{restaurant.name}</h1>
               {!restaurant.is_open && (
-                <span className="chip border-destructive/30 bg-destructive/15 text-destructive">Closed</span>
+                <span className="chip border-destructive/30 bg-destructive/15 text-destructive">
+                  Closed
+                </span>
               )}
-              {restaurant.is_veg && <span className="chip border-success/40 text-success">Pure Veg</span>}
+              {restaurant.is_veg && (
+                <span className="chip border-success/40 text-success">Pure Veg</span>
+              )}
             </div>
             <p className="mb-3 text-sm text-muted-foreground">
-              {restaurant.cuisine_type} • {[restaurant.area, restaurant.city].filter(Boolean).join(", ")}
+              {restaurant.cuisine_type} •{" "}
+              {[restaurant.area, restaurant.city].filter(Boolean).join(", ")}
             </p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-muted-foreground">
               <div className="flex items-center gap-1.5">
@@ -128,10 +138,14 @@ function RestaurantDetailPage() {
                       ) : (
                         <span className="chip border-destructive/40 text-destructive">Non-veg</span>
                       )}
-                      {dish.is_jain && <span className="chip border-primary/40 text-primary-soft">Jain</span>}
+                      {dish.is_jain && (
+                        <span className="chip border-primary/40 text-primary-soft">Jain</span>
+                      )}
                     </div>
                     {dish.description && (
-                      <p className="mb-2 line-clamp-2 text-xs text-muted-foreground">{dish.description}</p>
+                      <p className="mb-2 line-clamp-2 text-xs text-muted-foreground">
+                        {dish.description}
+                      </p>
                     )}
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <span>

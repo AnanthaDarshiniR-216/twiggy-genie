@@ -1,3 +1,4 @@
+import { FoodImage, photoFor } from "@/components/food-image";
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -75,7 +76,9 @@ function RestaurantsPage() {
   return (
     <div className="p-4 sm:p-8">
       <div className="mb-8">
-        <h1 className="font-display mb-2 text-3xl font-bold text-foreground">Discover Restaurants</h1>
+        <h1 className="font-display mb-2 text-3xl font-bold text-foreground">
+          Discover Restaurants
+        </h1>
         <p className="text-muted-foreground">
           {profile ? `Delivering in ${profile.city}` : "Restaurants near you"}
         </p>
@@ -83,7 +86,10 @@ function RestaurantsPage() {
 
       <form onSubmit={handleSearch} className="mb-6 flex gap-3">
         <div className="relative min-w-0 flex-1">
-          <Search size={16} className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" />
+          <Search
+            size={16}
+            className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground"
+          />
           <input
             aria-label="Search restaurants"
             className="input-field pl-10"
@@ -99,7 +105,11 @@ function RestaurantsPage() {
       </form>
 
       <div className="mb-8 flex flex-wrap gap-3">
-        <button aria-pressed={!!search.veg} onClick={() => toggle("veg", true)} className={chip(!!search.veg)}>
+        <button
+          aria-pressed={!!search.veg}
+          onClick={() => toggle("veg", true)}
+          className={chip(!!search.veg)}
+        >
           <Leaf size={14} /> Veg Only
         </button>
         {[4.0, 4.5].map((r) => (
@@ -131,7 +141,9 @@ function RestaurantsPage() {
           ))}
         </div>
       ) : isError ? (
-        <div className="py-24 text-center text-destructive">Could not load restaurants. Please try again.</div>
+        <div className="py-24 text-center text-destructive">
+          Could not load restaurants. Please try again.
+        </div>
       ) : restaurants.length === 0 ? (
         <div className="py-24 text-center text-muted-foreground">No restaurants found</div>
       ) : (
@@ -152,7 +164,11 @@ function RestaurantsPage() {
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-4xl">🍽️</div>
+                  <FoodImage
+                    src={photoFor(r.cuisine_type)}
+                    alt={`Illustrative ${r.cuisine_type} food`}
+                    className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+                  />
                 )}
                 {!r.is_open && (
                   <div className="absolute inset-0 flex items-center justify-center bg-background/70">
@@ -169,10 +185,14 @@ function RestaurantsPage() {
               </div>
               <div className="p-4">
                 <div className="mb-1 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-                  <h3 className="truncate text-sm leading-tight font-semibold text-foreground">{r.name}</h3>
+                  <h3 className="truncate text-sm leading-tight font-semibold text-foreground">
+                    {r.name}
+                  </h3>
                   <div className="flex shrink-0 items-center gap-1">
                     <Star size={12} className="fill-warning text-warning" />
-                    <span className="text-xs font-medium text-foreground">{r.rating.toFixed(1)}</span>
+                    <span className="text-xs font-medium text-foreground">
+                      {r.rating.toFixed(1)}
+                    </span>
                   </div>
                 </div>
                 <p className="mb-3 truncate text-xs text-muted-foreground">
